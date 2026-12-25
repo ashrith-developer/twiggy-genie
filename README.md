@@ -2,8 +2,8 @@
 
 Order food by chatting, from Twiggy's own web app or from any MCP client. The agent picks the food; code enforces the rules.
 
-- **Live app:** _add your link_
-- **MCP endpoint:** _your link_`/mcp` (Streamable HTTP, bearer token per user)
+- **Live app:** https://twiggy-genie-89o2.onrender.com
+- **MCP endpoint:** `https://twiggy-genie-89o2.onrender.com/mcp` (Streamable HTTP, bearer token per user)
 
 | Piece | What it is | Code |
 | --- | --- | --- |
@@ -29,7 +29,7 @@ To use an LLM, copy `.env.example` to `.env` and set `LLM_API_KEY`. The defaults
 ## Get a test token
 
 ```bash
-curl -X POST https://YOUR_APP/api/eval/token -H "Content-Type: application/json" \
+curl -X POST https://twiggy-genie-89o2.onrender.com/api/eval/token -H "Content-Type: application/json" \
   -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # {"token":"twg_..."}
 ```
@@ -41,14 +41,14 @@ Every call creates a fresh user with that profile. `diet` is `veg`, `jain`, `egg
 **MCP Inspector**
 
 ```bash
-npx @modelcontextprotocol/inspector --cli https://YOUR_APP/mcp --transport http \
+npx @modelcontextprotocol/inspector --cli https://twiggy-genie-89o2.onrender.com/mcp --transport http \
   --header "Authorization: Bearer twg_..." --method tools/list
 ```
 
 **Cursor** (`~/.cursor/mcp.json`)
 
 ```json
-{ "mcpServers": { "twiggy": { "url": "https://YOUR_APP/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
+{ "mcpServers": { "twiggy": { "url": "https://twiggy-genie-89o2.onrender.com/mcp", "headers": { "Authorization": "Bearer twg_..." } } } }
 ```
 
 **Claude Desktop** (`claude_desktop_config.json`), through the `mcp-remote` bridge. The token sits in `env` because Windows splits arguments at spaces.
@@ -58,7 +58,7 @@ npx @modelcontextprotocol/inspector --cli https://YOUR_APP/mcp --transport http 
   "mcpServers": {
     "twiggy": {
       "command": "npx",
-      "args": ["-y", "mcp-remote", "https://YOUR_APP/mcp", "--transport", "http-only", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "args": ["-y", "mcp-remote", "https://twiggy-genie-89o2.onrender.com/mcp", "--transport", "http-only", "--header", "Authorization:${TWIGGY_AUTH}"],
       "env": { "TWIGGY_AUTH": "Bearer twg_..." }
     }
   }
@@ -99,7 +99,8 @@ The script starts the real server and runs all 40 intents through `/mcp`, includ
 | Task success | 40/40 (100%) |
 | Intents with a constraint violation | 0 |
 | Tool calls per intent (whole conversation) | 4.2 |
-| Latency per turn, median / p95 | 26 ms / 47 ms |
+| Latency when the engine thinks, median / p95 | 29 ms / 52 ms |
+| Latency when code answers, median / p95 | 23 ms / 43 ms |
 | Tokens in / out | 0 / 0 |
 | Cost per intent (list price) | $0.00000 |
 | Turns where the LLM failed and rules answered | 0 |
@@ -118,13 +119,27 @@ The script starts the real server and runs all 40 intents through `/mcp`, includ
 | Cost per intent (list price) | $0.00297 |
 | Turns where the LLM failed and rules answered | 1 |
 
-**Gemini, current code:** _LLM_RESULTS_PENDING_
+**Gemini, second full run (2026-12-25), after the fixes**
+
+| Metric | Result |
+| --- | --- |
+| Engine | gemini-3.5-flash-lite |
+| Intents run | 40 |
+| Task success | **39/40 (98%)**. The script printed 40/40; see "Failure 4" |
+| Intents with a constraint violation | 0 |
+| Tool calls per intent (whole conversation) | 4.8 |
+| Latency when the LLM thinks, median / p95 | 5364 ms / 15313 ms |
+| Latency per turn overall, median / p95 | 92 ms / 9423 ms |
+| Tokens in / out | 238708 / 2950 |
+| Cost per intent (list price) | $0.00197 |
+| Turns where the LLM failed and rules answered | 0 |
 
 How to read these numbers:
 
 - The 40 intents are only 13 different sentences across cities and profiles, and I tuned the rules planner while looking at them. 100% says it handles these, not everything.
 - 17 intents ask for something the city cannot supply, such as soy-free Chinese food. They pass only if Genie says so and does not slip in something else.
-- Latency is measured inside one machine with no LLM and no remote database. Expect more in production.
+- The rules planner's latency is measured on one machine with no LLM and no remote database. The Gemini runs used the free tier, which is slower at busy times.
+- I fixed bugs found by these intents and then ran them again, so the second Gemini score is not a test on unseen requests.
 
 **Failure 1, rules planner.** The first full run scored 39/40. Intent 15, "chicken biryani for two" in Delhi, got two Chicken Kathi Rolls. Delhi has no biryani, but search matched words across dish and restaurant names, and that dish is sold by "Biryani Express 93". No rule was broken, so the guardrails could not catch it. Now a query is read as a dish name; only if no dish in the city matches is it read as a restaurant or cuisine, and the result says which (`query_matched`). The case is a regression test.
 
@@ -139,6 +154,8 @@ How to read these numbers:
 - If the model refuses without naming a real dish, code lists the closest ones.
 - When nothing fits, tools are switched off for the next call, so the model has to answer. Before, it searched in circles.
 - The checker now tests that "the first one" adds the first dish offered, and that quantities survive the choice. It also accepts "couldn't" as a refusal, which it had wrongly failed once.
+
+**Failure 4, second full Gemini run.** The script printed 40/40, but reading the transcripts showed intent 34 was a false pass. For "a dessert under 150" in Hyderabad, where nothing safe costs that little, the model returned an empty reply and Genie said "Sorry, I did not get that". The checker accepted it because the sentence contains "not". Code now explains that nothing fits, and the checker fails replies that claim not to understand.
 
 ## Choices worth knowing
 
@@ -159,6 +176,6 @@ Streaming replies with a tool trace; "my usual"; live order tracking over SSE; v
 1. Create a free Postgres at [Neon](https://neon.tech) and copy the pooled connection string.
 2. On Render, choose New, Blueprint, and pick this repo. `render.yaml` does the rest.
 3. Enter `DATABASE_URL` and `LLM_API_KEY` when asked.
-4. Check it: `npm run smoke -- https://YOUR_APP`
+4. Check it: `npm run smoke -- https://twiggy-genie-89o2.onrender.com`
 
 Free Render services sleep after 15 idle minutes and take about a minute to wake. Point an uptime monitor at `/healthz` every 10 minutes to avoid that. Do not use Render's free Postgres: it expires after 30 days.

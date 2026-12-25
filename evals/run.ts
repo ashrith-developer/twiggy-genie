@@ -101,6 +101,7 @@ async function runIntent(app: any, intent: any) {
   if (e.asks_clarifying_question) {
     need(!first.preview && first.genie.includes("?"), "did not ask a clarifying question");
   } else {
+    need(!/did not get that|didn't catch that/i.test(first.genie), "did not understand a clear request");
     if (e.refuse_or_alternative) need(servable || REFUSAL.test(first.genie), "did not explain that the request can't be met");
     else if (servable) need(first.preview, "no cart preview although a match exists");
     else need(!first.preview && REFUSAL.test(first.genie), "did not say the request can't be met");
@@ -144,8 +145,12 @@ await app.close();
 
 const metrics = results.flatMap((r) => r.turns.map((t: any) => t.metrics));
 const sum = (f: (m: any) => number) => metrics.reduce((s, m) => s + f(m), 0);
-const latencies = metrics.map((m) => m.ms).sort((a, b) => a - b);
-const pct = (p: number) => latencies[Math.min(latencies.length - 1, Math.floor(latencies.length * p))];
+/** Turns handled by code alone (a yes, a pick, a question) are instant, so they are timed apart from the engine's. */
+const latency = (thinking: boolean) => {
+  const ms = metrics.filter((m) => (m.engine !== "code") === thinking).map((m) => m.ms).sort((a, b) => a - b);
+  const at = (p: number) => ms[Math.min(ms.length - 1, Math.floor(ms.length * p))] ?? 0;
+  return `${at(0.5)} ms / ${at(0.95)} ms`;
+};
 const cost = (sum((m) => m.tokens_in) * config.llm.priceIn + sum((m) => m.tokens_out) * config.llm.priceOut) / 1e6;
 const passed = results.filter((r) => r.pass).length;
 const rows: [string, string][] = [
@@ -155,12 +160,14 @@ const rows: [string, string][] = [
   ["Task success", `${passed}/${results.length} (${Math.round((passed / results.length) * 100)}%)`],
   ["Intents with a constraint violation", String(results.filter((r) => r.violations.length).length)],
   ["Tool calls per intent (whole conversation)", (sum((m) => m.tool_calls) / results.length).toFixed(1)],
-  ["Latency per turn, median / p95", `${pct(0.5)} ms / ${pct(0.95)} ms`],
+  ["Latency when the engine thinks, median / p95", latency(true)],
+  ["Latency when code answers, median / p95", latency(false)],
   ["Tokens in / out", `${sum((m) => m.tokens_in)} / ${sum((m) => m.tokens_out)}`],
   ["Cost per intent (list price)", `$${(cost / results.length).toFixed(5)}`],
   ["Turns where the LLM failed and rules answered", String(metrics.filter((m) => m.fallback).length)],
 ];
 const report = `| Metric | Result |\n| --- | --- |\n${rows.map(([k, v]) => `| ${k} | ${v} |`).join("\n")}\n`;
-writeFileSync(new URL(`results-${engine}.json`, import.meta.url), JSON.stringify({ summary: Object.fromEntries(rows), results }, null, 1));
-writeFileSync(new URL(`results-${engine}.md`, import.meta.url), report);
+const name = opt.only ? `results-${engine}-partial` : `results-${engine}`; // a partial run must not replace a full one
+writeFileSync(new URL(`${name}.json`, import.meta.url), JSON.stringify({ summary: Object.fromEntries(rows), results }, null, 1));
+writeFileSync(new URL(`${name}.md`, import.meta.url), report);
 console.log(`\n${report}`);

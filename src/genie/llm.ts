@@ -90,6 +90,8 @@ export async function runLlm(turn: Turn): Promise<void> {
   if (added) { state.offers = []; return; }
   // Remember the options in the order the user read them, so "the first one" means the first one.
   state.offers = offersNamedIn(answer, [...(closeOptions ?? []), ...seen]);
+  if (!answer.trim() && closeOptions?.length === 0) // the model went silent, so code explains
+    say(`Nothing in ${turn.user.city} fits that${state.cap ? ` for ₹${state.cap} or less` : ""}, even after I looked beyond what you asked for. Would you like to change the price or time?`);
   if (!state.offers.length && closeOptions?.length) {
     state.offers = closeOptions; // the model refused without naming a real dish, so code does
     say(`\n\nThe closest I have:\n${describeOffers(closeOptions)}`);

@@ -105,6 +105,11 @@ test("found by the LLM evals: when nothing fits, the model must answer instead o
   assert.equal(seen[1].tool_choice, "none");
   assert.equal(r.preview, undefined);
 });
+test("found by the LLM evals: if the model says nothing, code still explains why nothing fits", async () => {
+  const say = await chat({ ...veg, city: "Hyderabad", allergens: ["tree_nut"] });
+  const r = await say("a dessert under 150", [{ tools: [["search_restaurants", { cuisine: "Desserts" }]] }, {}]);
+  assert.match(r.reply, /^Nothing in Hyderabad fits that for ₹150 or less/);
+});
 test("dish names in a reply map to the exact dishes, in reading order", async () => {
   const { offersNamedIn } = await import("../src/genie/llm.ts");
   const o = (dish_id: string, name: string, restaurant: string) => ({ dish_id, name, restaurant, price: 1 });
