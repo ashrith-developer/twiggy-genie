@@ -17,7 +17,7 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const Diet = z.preprocess((v) => (typeof v === "string" ? v.toLowerCase().replace(/[^a-z]/g, "").replace("vegetarian", "veg") : v), z.enum(DIETS));
 const ProfileBody = z.object({
   name: text(40).optional(), city: text(30), address: z.string().trim().max(200).optional(), diet: Diet,
-  allergens: z.array(z.string().max(30)).max(15).default([]), budget: z.number().int().min(50).max(100_000).default(500),
+  allergens: z.array(z.string().max(30)).max(15).default([]), budget: z.coerce.number().int().min(50).max(100_000).default(500),
 });
 const Login = z.object({ email: z.email().max(120), password: z.string().min(8, "Use at least 8 characters.").max(200) });
 const Filters = z.object({

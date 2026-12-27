@@ -83,7 +83,9 @@ export const restaurantView = (r: Restaurant, eater: Eater) => ({
   distance_km: Math.round(distanceKm(eater, r) * 10) / 10,
 });
 
+const FILLER = /\b(food|foods|dish|dishes|meals?|cuisine|restaurants?|lunch|dinner)\b/gi; // "chinese food" means Chinese
 export function search(eater: Eater, limits: Limits, f: SearchFilters) {
+  f = { ...f, query: f.query?.replace(FILLER, " ").trim() || undefined };
   // A query means a dish. Only when no dish in the city has that name do we read it as a restaurant or cuisine.
   // The two are never mixed: "chicken biryani" must not match Chicken Kathi Roll at Biryani Express.
   const inCity = [...restaurants.values()].filter((r) => r.city === eater.city && (!f.restaurant_id || r.id === f.restaurant_id));

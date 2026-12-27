@@ -110,6 +110,14 @@ test("found by the LLM evals: if the model says nothing, code still explains why
   const r = await say("a dessert under 150", [{ tools: [["search_restaurants", { cuisine: "Desserts" }]] }, {}]);
   assert.match(r.reply, /^Nothing in Hyderabad fits that for ₹150 or less/);
 });
+test("found on the live site: 'make it two' may pass an earlier limit, with a warning, even if the model repeats the limit", async () => {
+  const say = await chat(veg);
+  await say("masala dosa under 350", [{ tools: [["add_to_cart", { dish_id: "D0001" }]] }, { text: "Added." }]);
+  const r = await say("make it two", [{ tools: [["add_to_cart", { dish_id: "D0001", quantity: 2, mode: "set", max_total: 350 }]] }, { text: "Two now." }]);
+  assert.equal(r.preview.cart.total, 686);
+  assert.match(r.reply, /above the ₹350 you asked for/);
+  assert.ok((await say("yes", [])).order);
+});
 test("dish names in a reply map to the exact dishes, in reading order", async () => {
   const { offersNamedIn } = await import("../src/genie/llm.ts");
   const o = (dish_id: string, name: string, restaurant: string) => ({ dish_id, name, restaurant, price: 1 });

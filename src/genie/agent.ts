@@ -56,6 +56,7 @@ export interface TurnOptions { mcpUrl: string; token: string; engine?: "llm" | "
 export async function chatTurn(db: Db, user: User, text: string, opts: TurnOptions) {
   const started = Date.now();
   const state = await loadChat(db, user.id);
+  const oldOffers = state.offers;
   const engine = opts.engine ?? (config.llm.apiKey ? "llm" : "rules");
   const metrics: Metrics = { engine: "code", tool_calls: 0, tokens_in: 0, tokens_out: 0, ms: 0 };
   let reply = "";
@@ -83,6 +84,8 @@ export async function chatTurn(db: Db, user: User, text: string, opts: TurnOptio
     }
     if (name === "search_restaurants" && state.cap) args.max_price = Math.min(Number(args.max_price ?? Infinity), state.cap);
     if (name === "search_restaurants" && signals.maxEta) args.max_eta_minutes = Math.min(Number(args.max_eta_minutes ?? Infinity), signals.maxEta);
+    // An older limit must not block a deliberate "make it two", even if the model repeats it: the preview warns instead.
+    if (name === "add_to_cart" && !capIsHard) args = { ...args, max_total: undefined };
     if (name === "add_to_cart" && capIsHard && !(args.mode === "set" && args.quantity === 0)) args.max_total = signals.maxPrice;
 
     const id = ++metrics.tool_calls;
@@ -139,7 +142,8 @@ export async function chatTurn(db: Db, user: User, text: string, opts: TurnOptio
       }
     } else if (pending && isNo(text)) {
       say("Okay, nothing is ordered. Your cart is still there. What should I change?");
-    } else if (cart.items.length && /\b(check ?out|place (?:the|my) order|order (?:it|now))\b/i.test(text) && !signals.dish) {
+    } else if (cart.items.length && ((isYes(text) && !state.offers.length) || /\b(check ?out|place (?:the|my) order|order (?:it|now))\b/i.test(text) && !signals.dish)) {
+      // Wants to order, but no preview is waiting: show one. A yes counts only after the user has seen it.
       await previewAndAsk();
     } else {
       const question = questionFor(signals, { cartItems: cart.items.map((i) => i.name), offers: state.offers.length, alreadyAsked: !!state.asked });
@@ -178,6 +182,8 @@ export async function chatTurn(db: Db, user: User, text: string, opts: TurnOptio
     if (!reply) say("Sorry, I did not get that. Tell me a dish, a cuisine or a budget.");
   } finally {
     await tools.close().catch(() => {});
+    // Options last for one message. Otherwise a later "yes" could pick something offered long ago.
+    if (state.offers === oldOffers) state.offers = [];
     state.history = [...state.history, { role: "user" as const, text }, { role: "assistant" as const, text: reply }].slice(-HISTORY);
     await saveChat(db, user.id, state);
   }

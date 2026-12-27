@@ -91,6 +91,11 @@ test("above 2000 rupees the first confirmation places nothing", async () => {
   assert.equal(code(await t.call("track_order", {})), "NOT_FOUND");
   assert.equal(must(await t.call("place_order", { confirmation_id: first.error.confirmation_id })).total, 2058);
 });
+test("search ignores filler words, and a budget sent as text still works", async () => {
+  const t = await app.tools({ ...veg, budget: "500" });
+  const found = must(await t.call("search_restaurants", { query: "chinese food" }));
+  assert.ok(found.results.length && found.results.every((r: any) => r.cuisine === "Chinese"));
+});
 test("price caps", async () => {
   const t = await app.tools(veg);
   assert.equal(code(await t.call("add_to_cart", { dish_id: "D0001", max_total: 300 })), "OVER_MAX_TOTAL");

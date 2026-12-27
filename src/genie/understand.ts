@@ -168,6 +168,8 @@ export function questionFor(s: Signals, ctx: { cartItems: string[]; offers: numb
   if (ctx.alreadyAsked) return null;
   const namesFood = s.dish || s.cuisine || s.restaurantId || s.unknownRestaurant;
   const edits = s.setQuantity || s.swap || s.remove || s.lessSpicy || s.cheaper;
+  if (!ctx.cartItems.length && !ctx.offers && (s.remove || /\b(swap|replace)\b/i.test(s.text)))
+    return "Your cart is empty, so there is nothing to change yet. What would you like to eat?";
   if (edits && !namesFood) {
     if (ctx.offers) return null;
     if (!ctx.cartItems.length) return s.setQuantity ? `${s.quantity} of what? Your cart is empty, so tell me a dish or a cuisine.` : "Your cart is empty, so there is nothing to change yet. What would you like to eat?";

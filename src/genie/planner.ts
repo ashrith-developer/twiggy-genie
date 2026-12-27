@@ -93,7 +93,7 @@ export async function runPlanner(turn: Turn): Promise<void> {
   if (offers.length && !s.unknownRestaurant) {
     const added = await add(turn, offers[0], quantity);
     const others = offers.slice(1, 3);
-    state.offers = offers.slice(0, 3);
+    state.offers = others; // what is left to choose from; the first is already in the cart
     if (others.length && !s.dish) say(` Other options: ${others.map(rupees).join(" or ")}.`);
     return added;
   }
@@ -144,6 +144,7 @@ export async function pickOffer(turn: Turn): Promise<boolean> {
   if (!state.offers.length || !short || !picks) return false;
   const offer = state.offers[(s.pick ?? 1) - 1];
   if (!offer) {
+    state.offers = [...state.offers]; // keep them for one more message
     say(`There ${state.offers.length === 1 ? "is only 1 option" : `are only ${state.offers.length} options`}. Which one would you like?`);
     return true;
   }

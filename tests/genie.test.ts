@@ -102,6 +102,20 @@ test("regression, eval #15: a dish name never matches through the restaurant's n
   assert.match(a.reply, /no chicken biryani in Delhi/);
   assert.equal((await c.say("the first one")).preview.cart.items[0].quantity, 2);
 });
+test("options expire: a later yes does not add an old suggestion", async () => {
+  const c = await app.chat(veg);
+  await c.say("chilli paneer");
+  await c.say("add idli too"); // not sold there, so the cart stays as it is
+  const r = await c.say("yes");
+  assert.equal(r.order, undefined);
+  assert.equal(r.preview.cart.items.length, 1, "shows the unchanged cart again");
+  assert.ok((await c.say("yes")).order);
+});
+test("swapping with an empty cart asks instead of guessing", async () => {
+  const r = await (await app.chat(veg)).say("swap the paneer for something less spicy");
+  assert.equal(r.preview, undefined);
+  assert.match(r.reply, /cart is empty/);
+});
 test("small talk and unknown messages order nothing", async () => {
   const c = await app.chat(veg);
   for (const t of ["hi", "what's the weather", "yes"]) assert.equal((await c.say(t)).preview, undefined, t);

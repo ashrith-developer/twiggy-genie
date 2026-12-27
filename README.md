@@ -157,6 +157,8 @@ How to read these numbers:
 
 **Failure 4, second full Gemini run.** The script printed 40/40, but reading the transcripts showed intent 34 was a false pass. For "a dessert under 150" in Hyderabad, where nothing safe costs that little, the model returned an empty reply and Genie said "Sorry, I did not get that". The checker accepted it because the sentence contains "not". Code now explains that nothing fits, and the checker fails replies that claim not to understand.
 
+**Failure 5, found on the live site, not by the intents.** After "something spicy under 300", saying "make it two" was refused, and the following "yes" got a reply about a button that does not exist. The model had repeated the old limit in its tool call. A limit now blocks only in the message that states it; later it becomes a warning in the preview. A "yes" with no preview waiting shows the preview again. The sample intents are mostly single requests, so they could not catch this; it is now a test. The Gemini scores above are from before this fix and were not rerun.
+
 ## Choices worth knowing
 
 - **Total = dish prices.** The dataset has no fees or taxes, so none are invented.
