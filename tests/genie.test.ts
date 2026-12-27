@@ -82,6 +82,10 @@ test("group order: friends add from a link, under the host's allergens", async (
   assert.deepEqual(cart.items.map((i: any) => i.added_by), ["", "Ravi"]);
   assert.doesNotMatch(JSON.stringify(cart), /budget|address|avoiding/);
 });
+test("the test logins in the README work", async () => {
+  for (const [email, password] of [["veg@twiggy.example", "twiggy-demo-1"], ["nonveg@twiggy.example", "twiggy-demo-2"]])
+    assert.equal((await app.post("/api/auth/login", { email, password })).status, 200, email);
+});
 test("accounts: signup, duplicate, login, logout", async () => {
   const me = { email: "a@b.co", password: "correct horse", ...veg };
   assert.equal((await app.post("/api/auth/signup", me)).status, 201);

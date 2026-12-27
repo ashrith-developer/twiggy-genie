@@ -13,6 +13,35 @@ Order food by chatting, from Twiggy's own web app or from any MCP client. The ag
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains the design and its trade-offs.
 
+## Test logins
+
+| Email | Password | Profile |
+| --- | --- | --- |
+| `veg@twiggy.example` | `twiggy-demo-1` | Vegetarian, peanut allergy, Bengaluru, ₹500 |
+| `nonveg@twiggy.example` | `twiggy-demo-2` | Non-vegetarian, shellfish allergy, Chennai, ₹600 |
+
+These are shared, so you may see someone else's chat or cart. For a clean start, click **Try it as a guest** or create an account. For MCP, see "Get a test token".
+
+## Feature status
+
+| Requirement | Status | Notes |
+| --- | --- | --- |
+| M1 Auth and profile | Done | Sign up, log in, address, diet, allergens, budget |
+| M2 Commerce API | Done | Filters, ETA, carts, order lifecycle, closed restaurants |
+| M3 MCP server | Done | All eight tools at `/mcp`. Checked with MCP Inspector and through `mcp-remote` |
+| M4 Genie agent | Done | Multi-turn edits, one clarifying question, preview before every order |
+| M5 Guardrails in code | Done | Allergens, diet, second yes above ₹2,000, injected text withheld |
+| M6 Evals | Done | 39 of 40 with Gemini; results and failures below |
+| G1 Streaming and tool trace | Done | |
+| G2 Preference memory | Done | "my usual" repeats the last order |
+| G3 Live order tracking | Done | Pushed over SSE |
+| Bonus: Hinglish | Done | |
+| Bonus: group orders | Done | Shared link, no account needed for friends |
+| Bonus: time-of-day ideas | Done | Weather is not used |
+| Bonus: voice | Done | Not covered by automated tests. Uses the browser's speech engine, so it needs Chrome, Edge or Safari and a microphone |
+
+Known limits: no address geocoding, no OAuth for MCP, and AI replies can take 5 to 15 seconds on Gemini's free tier.
+
 ## Run it
 
 Needs Node 22.18 or newer. No database to install: without `DATABASE_URL` it uses embedded Postgres.
@@ -168,6 +197,21 @@ How to read these numbers:
 - **Fish Fry** has no allergen in the dataset. The server adds `fish` from the name. Names can only add allergens.
 - **Allergens the dataset does not track** (sesame, say) cannot be checked, so the preview warns about them.
 - **The simulator is sped up:** delivered in 3 minutes. Cancelling works for the first minute.
+
+## AI usage log
+
+I used AI heavily, as the brief allows.
+
+| Step | Tool | What it did |
+| --- | --- | --- |
+| Design and code | Claude (Opus 5.6) | Studied the dataset, proposed the architecture, and wrote the first version of the backend, MCP server, agent, web app and tests |
+| Docs | Claude | Drafted this README and ARCHITECTURE.md |
+| Debugging | Claude | Read the eval transcripts I produced, found the failures described above, and wrote the fixes and tests for them |
+| Food choices at runtime | Gemini 3.5 Flash-Lite | Picks dishes in Genie. It cannot preview or place orders |
+
+What I did: ran the tests and all Gemini evals on my machine, set up GitHub, Neon and Render, deployed the app, and tested it.
+
+What was checked, and how: automated tests, evals judged against the raw dataset, and reading transcripts instead of trusting the score, which caught two bugs that had passed.
 
 ## Extras
 

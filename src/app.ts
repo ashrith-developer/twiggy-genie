@@ -6,6 +6,7 @@ import express from "express";
 import { openDb } from "./db.ts";
 import { loadCatalog } from "./catalog.ts";
 import { resumeOrders } from "./simulator.ts";
+import { ensureTestLogins } from "./auth.ts";
 import { mcpHandler } from "./mcp.ts";
 import { apiRouter } from "./api.ts";
 
@@ -13,6 +14,7 @@ export async function startApp(port: number) {
   const db = await openDb();
   await loadCatalog(db);
   await resumeOrders(db);
+  await ensureTestLogins(db);
 
   const app = express();
   app.set("trust proxy", 1); // one hosting proxy in front, so rate limits see the real client IP

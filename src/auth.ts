@@ -43,6 +43,18 @@ export async function createUser(db: Db, p: Profile, login?: { email: string; pa
   return rows[0].id;
 }
 
+/** Shared logins for reviewers, listed in the README. Public on purpose: they hold only play data. */
+const TEST_LOGINS = [
+  { email: "veg@twiggy.example", password: "twiggy-demo-1", profile: { name: "Asha", city: "Bengaluru", diet: "veg", allergens: ["peanut"], budget: 500 } },
+  { email: "nonveg@twiggy.example", password: "twiggy-demo-2", profile: { name: "Rahul", city: "Chennai", diet: "nonveg", allergens: ["shellfish"], budget: 600 } },
+] as const;
+export async function ensureTestLogins(db: Db) {
+  for (const t of TEST_LOGINS) {
+    const [exists] = await db.q("SELECT 1 FROM users WHERE email=$1", [t.email]);
+    if (!exists) await createUser(db, { ...t.profile, allergens: [...t.profile.allergens] }, t);
+  }
+}
+
 export async function updateProfile(db: Db, userId: string, p: Profile) {
   const city = resolveCity(p.city);
   const { lat, lng } = CITIES[city];
